@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="description" content="JJGaming: integración interna que compara publicaciones, precios, stock y ventas con el inventario de la tienda.">
+<title>JJGaming - Integración interna de inventario</title>
+<style>
+  :root {
+    --base: #dfe1dc; --tecla: #f6f6f2; --tecla2: #c9ccc5; --tinta: #1d2021; --suave: #555b58;
+    --linea: #bfc3bb; --acento: #c93a1e; --acento2: #8f2612; --bien: #1b6a4a; --aviso: #7d5200;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--base); color: var(--tinta); font: 17px/1.6 "Segoe UI Variable Text", "Segoe UI", system-ui, Roboto, Arial, sans-serif; }
+  .ancho { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+  a { color: var(--acento2); }
+  :focus-visible { outline: 3px solid var(--acento); outline-offset: 3px; }
+
+  nav .ancho { display: flex; justify-content: space-between; align-items: center; gap: 20px; padding-top: 20px; padding-bottom: 20px; }
+  .marca { font-weight: 800; font-size: 21px; letter-spacing: -.02em; color: var(--tinta); text-decoration: none; }
+  nav ul { display: flex; gap: 24px; list-style: none; margin: 0; padding: 0; }
+  nav ul a { color: var(--tinta); text-decoration: none; }
+  nav ul a:hover { text-decoration: underline; }
+
+  .tecla { font: inherit; font-weight: 650; color: var(--tinta); background: var(--tecla); border: 1px solid var(--linea); border-bottom: 5px solid var(--tecla2); border-radius: 9px; padding: 9px 17px; cursor: pointer; text-decoration: none; display: inline-block; }
+  .tecla:hover { background: #fff; }
+  .tecla:active, .tecla[aria-pressed="true"] { border-bottom-width: 2px; transform: translateY(3px); }
+  .tecla.roja, .tecla[aria-pressed="true"] { background: var(--acento); border-color: var(--acento2); color: #fff; }
+
+  .inicio { display: grid; grid-template-columns: 1.15fr 1fr; gap: 56px; align-items: center; padding-top: 56px; padding-bottom: 80px; }
+  h1 { font-size: clamp(36px, 5.2vw, 60px); line-height: 1.04; letter-spacing: -.035em; font-weight: 800; margin: 0 0 20px; text-wrap: balance; }
+  .inicio p { font-size: 19px; color: var(--suave); max-width: 34em; margin: 0 0 28px; }
+  .teclado { display: grid; grid-template-columns: repeat(4, 1fr); gap: 9px; background: #2a2e2e; padding: 16px; border-radius: 16px; }
+  .teclado span { background: var(--tecla); border-bottom: 7px solid var(--tecla2); border-radius: 9px; min-height: 74px; padding: 9px 11px; font-weight: 700; font-size: 15px; line-height: 1.2; }
+  .teclado .dos { grid-column: span 2; }
+  .teclado .cuatro { grid-column: span 4; }
+  .teclado .r { background: var(--acento); border-color: var(--acento2); color: #fff; }
+  .teclado .g { background: #b4b9b1; border-color: #8e948b; }
+
+  section.bloque { padding: 72px 0; }
+  .claro { background: var(--tecla); }
+  h2 { font-size: clamp(27px, 3.4vw, 38px); line-height: 1.12; letter-spacing: -.025em; margin: 0 0 12px; text-wrap: balance; }
+  .entrada { color: var(--suave); max-width: 42em; margin: 0 0 28px; }
+
+  .ejemplo { background: #fbe9c4; border: 1px solid #d9b566; border-radius: 9px; padding: 12px 16px; margin: 0 0 22px; }
+  .controles { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 18px; }
+  .controles input { font: inherit; padding: 10px 14px; border: 1px solid #858b84; border-radius: 9px; background: #fff; color: var(--tinta); flex: 1 1 210px; min-width: 0; }
+  .n { font-variant-numeric: tabular-nums; margin-left: 5px; }
+  table { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid var(--linea); }
+  th { text-align: left; font-size: 14px; color: var(--suave); font-weight: 650; padding: 10px 12px; border-bottom: 2px solid var(--linea); vertical-align: bottom; }
+  td { padding: 11px 12px; border-bottom: 1px solid #e3e5e0; vertical-align: middle; }
+  .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  td small { display: block; color: var(--suave); font-size: 14px; }
+  td input { font: inherit; width: 84px; text-align: right; padding: 5px 8px; border: 1px solid #858b84; border-radius: 6px; font-variant-numeric: tabular-nums; }
+  .estado { min-width: 250px; font-size: 15px; line-height: 1.4; }
+  .estado div::before { content: ""; display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 8px; background: currentColor; }
+  .ok { color: var(--bien); } .mal { color: var(--acento2); } .bajo { color: var(--aviso); }
+  .pie-demo { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; margin-top: 18px; color: var(--suave); }
+  .pie-demo p { margin: 0; }
+
+  .pasos { list-style: none; padding: 0; margin: 28px 0 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 32px; counter-reset: p; }
+  .pasos li { counter-increment: p; border-top: 3px solid var(--tinta); padding-top: 14px; }
+  .pasos li::before { content: counter(p); font-weight: 800; font-size: 22px; color: var(--acento); }
+  h3 { font-size: 19px; margin: 4px 0 6px; line-height: 1.3; }
+  .pasos p { margin: 0; color: var(--suave); }
+
+  .datos { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; }
+  .datos ul { padding-left: 20px; margin: 8px 0 0; }
+  .datos li { margin-bottom: 8px; }
+
+  footer { background: #2a2e2e; color: #e8eae5; padding: 44px 0; }
+  footer .ancho { display: flex; justify-content: space-between; gap: 28px; flex-wrap: wrap; }
+  footer p { margin: 0; max-width: 34em; }
+  footer a { color: #fff; }
+
+  #autorizacion { background: #fff; border: 3px solid var(--bien); border-radius: 12px; padding: 24px; margin: 12px auto 0; max-width: 1072px; }
+  #autorizacion h2 { font-size: 24px; }
+  #autorizacion code { display: block; background: #eceee9; padding: 13px; border-radius: 7px; overflow-wrap: anywhere; margin-bottom: 14px; }
+  [hidden] { display: none !important; }
+
+  @media (max-width: 900px) {
+    .inicio { grid-template-columns: 1fr; gap: 36px; padding-top: 28px; padding-bottom: 56px; }
+    .pasos, .datos { grid-template-columns: 1fr; gap: 28px; }
+    nav ul { display: none; }
+    section.bloque { padding: 52px 0; }
+    #autorizacion { margin: 12px 24px 0; }
+    thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+    table, tbody, tr, td { display: block; }
+    table { border: 0; background: none; }
+    tr { background: #fff; border: 1px solid var(--linea); border-radius: 10px; padding: 8px 14px; margin-bottom: 12px; }
+    td { padding: 7px 0; }
+    td.num { display: flex; justify-content: space-between; align-items: center; white-space: normal; }
+    td.num::before { content: attr(data-t); color: var(--suave); font-size: 15px; }
+    td.estado { border: 0; }
+  }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+</style>
+</head>
+<body>
+
+<section id="autorizacion" hidden>
+  <h2>Código de autorización recibido</h2>
+  <p>Cópialo en n8n. No lo compartas con nadie.</p>
+  <code id="codigo"></code>
+  <button id="copiar" class="tecla" type="button">Copiar código</button>
+</section>
+
+<nav aria-label="Principal"><div class="ancho">
+  <a class="marca" href="#inicio">JJGaming</a>
+  <ul>
+    <li><a href="#demo">Demostración</a></li>
+    <li><a href="#funciona">Cómo funciona</a></li>
+    <li><a href="#datos">Uso de datos</a></li>
+  </ul>
+</div></nav>
+
+<main>
+  <div class="ancho inicio" id="inicio">
+    <div>
+      <h1>Lo publicado y lo que hay en el estante, siempre iguales</h1>
+      <p>JJGaming es una tienda digital de periféricos gaming en Venezuela. Esta integración interna compara las publicaciones de nuestra cuenta de MercadoLibre con nuestro inventario y señala qué hay que corregir.</p>
+      <a class="tecla roja" href="#demo">Probar la demostración</a>
+    </div>
+    <div class="teclado" aria-hidden="true">
+      <span class="r">SKU</span><span class="dos">Publicación</span><span class="g">Precio</span>
+      <span class="dos g">Inventario</span><span>Stock</span><span>Ventas</span>
+      <span class="cuatro">Comparar</span>
+    </div>
+  </div>
+
+  <section class="bloque claro" id="demo"><div class="ancho">
+    <h2>Prueba la comparación</h2>
+    <p class="entrada">Cambia el precio o el stock del inventario en cualquier fila. El resultado se recalcula al momento.</p>
+    <p class="ejemplo"><strong>Datos de ejemplo.</strong> Esta demostración no está conectada a MercadoLibre. Muestra lo que hará la integración con los datos de nuestra cuenta.</p>
+    <div class="controles">
+      <input id="buscar" type="search" placeholder="Buscar por SKU o producto" aria-label="Buscar por SKU o producto">
+      <button class="tecla" data-f="todo" aria-pressed="true">Todo<span class="n"></span></button>
+      <button class="tecla" data-f="precio" aria-pressed="false">Precio distinto<span class="n"></span></button>
+      <button class="tecla" data-f="stock" aria-pressed="false">Stock distinto<span class="n"></span></button>
+      <button class="tecla" data-f="bajo" aria-pressed="false">Por agotarse<span class="n"></span></button>
+    </div>
+    <table>
+      <thead><tr>
+        <th>Producto</th><th class="num">Precio<br>publicado</th><th class="num">Precio<br>inventario</th>
+        <th class="num">Stock<br>publicado</th><th class="num">Stock<br>inventario</th><th class="num">Ventas<br>30 días</th><th>Qué revisar</th>
+      </tr></thead>
+      <tbody id="filas"></tbody>
+    </table>
+    <p id="vacio" hidden>Ningún producto coincide. Borra la búsqueda o elige «Todo».</p>
+    <div class="pie-demo">
+      <p>«Por agotarse» significa que el inventario cubre menos de 15 días de ventas.</p>
+      <button class="tecla" id="reiniciar" type="button">Restablecer datos</button>
+    </div>
+  </div></section>
+
+  <section class="bloque" id="funciona"><div class="ancho">
+    <h2>Cómo funciona</h2>
+    <ol class="pasos">
+      <li><h3>La tienda autoriza su cuenta</h3><p>El titular inicia sesión en MercadoLibre y da el permiso. La integración nunca ve su contraseña.</p></li>
+      <li><h3>Se consultan los datos</h3><p>Un flujo en n8n lee las publicaciones, precios, stock y ventas de la cuenta por la API oficial.</p></li>
+      <li><h3>Se comparan con el inventario</h3><p>Cada publicación se cruza por SKU con nuestro sistema Odoo. Las diferencias las revisa una persona.</p></li>
+    </ol>
+  </div></section>
+
+  <section class="bloque claro" id="datos"><div class="ancho">
+    <h2>Uso de los datos</h2>
+    <p class="entrada">Pedimos solo lo necesario para llevar el control interno de la tienda.</p>
+    <div class="datos">
+      <div><h3>Lo que hace</h3><ul>
+        <li>Consulta únicamente nuestra propia cuenta.</li>
+        <li>Usa permisos de lectura.</li>
+        <li>Guarda la información en equipos de la tienda.</li>
+      </ul></div>
+      <div><h3>Lo que no hace</h3><ul>
+        <li>No crea, modifica ni elimina publicaciones.</li>
+        <li>No usa datos personales de los compradores.</li>
+        <li>No se ofrece a terceros ni comparte datos con otras empresas.</li>
+      </ul></div>
+    </div>
+  </div></section>
+</main>
+
+<footer><div class="ancho">
+  <p><strong>JJGaming</strong><br>Tienda digital de periféricos gaming en Venezuela. Proyecto independiente, no afiliado a MercadoLibre.</p>
+  <p>Contacto<br><a href="mailto:juanjesussosa172@gmail.com">juanjesussosa172@gmail.com</a></p>
+</div></footer>
+
+<script>
+  // Código que MercadoLibre agrega a la dirección. La página no lo guarda ni lo envía.
+  const codigo = new URLSearchParams(location.search).get("code");
+  if (codigo) {
+    document.getElementById("codigo").textContent = codigo;
+    document.getElementById("autorizacion").hidden = false;
+    const boton = document.getElementById("copiar");
+    boton.onclick = async () => {
+      try { await navigator.clipboard.writeText(codigo); boton.textContent = "Copiado"; }
+      catch { boton.textContent = "Selecciónalo y cópialo a mano"; }
+    };
+  }
+
+  // Demostración con datos de ejemplo: sku, nombre, precio y stock publicados, precio y stock de inventario, ventas
+  const EJEMPLO = [
+    ["TEC-60-RJ", "Teclado mecánico 60 %, switch rojo", 38, 14, 38, 14, 12],
+    ["TEC-TKL-AZ", "Teclado mecánico TKL, switch azul", 45, 6, 45, 4, 9],
+    ["MOU-INA-01", "Mouse inalámbrico 2.4 GHz", 22.5, 20, 24.9, 20, 18],
+    ["MOU-ERG-02", "Mouse ergonómico vertical", 18, 3, 18, 3, 16],
+    ["AUR-USB-71", "Audífonos USB con sonido 7.1", 32, 9, 32, 9, 7],
+    ["PAD-XL-NG", "Mousepad XL negro", 12, 25, 11, 22, 30],
+    ["MIC-CON-01", "Micrófono de condensador USB", 41, 5, 41, 5, 3],
+    ["CAM-1080", "Cámara web 1080p", 27, 2, 27, 7, 6]
+  ];
+  let datos, filtro = "todo";
+  const $ = id => document.getElementById(id);
+  const usd = n => "$" + n.toFixed(2);
+
+  function revisar(d) {
+    const r = [];
+    if (Math.abs(d.pp - d.pi) >= 0.005) r.push(["precio", "mal", `Precio: publicado ${usd(d.pp)}, inventario ${usd(d.pi)}`]);
+    if (d.sp > d.si) r.push(["stock", "mal", `Se ofrecen ${d.sp - d.si} de más`]);
+    if (d.sp < d.si) r.push(["stock", "mal", `Faltan ${d.si - d.sp} por publicar`]);
+    if (d.si < d.v / 2) r.push(["bajo", "bajo", d.si ? `Quedan unos ${Math.floor(d.si / d.v * 30)} días de stock` : "Sin stock"]);
+    return r;
+  }
+  function estado(d) {
+    const r = revisar(d);
+    d.celda.innerHTML = r.length ? r.map(x => `<div class="${x[1]}">${x[2]}</div>`).join("") : '<div class="ok">Todo coincide</div>';
+  }
+  function contar() {
+    document.querySelectorAll("[data-f]").forEach(b => {
+      const f = b.dataset.f;
+      b.querySelector(".n").textContent = datos.filter(d => f === "todo" || revisar(d).some(x => x[0] === f)).length;
+      b.setAttribute("aria-pressed", f === filtro);
+    });
+  }
+  function filtrar() {
+    const q = $("buscar").value.trim().toLowerCase();
+    let vistos = 0;
+    datos.forEach(d => {
+      const ver = (filtro === "todo" || revisar(d).some(x => x[0] === filtro)) && (d.sku + " " + d.nombre).toLowerCase().includes(q);
+      d.fila.hidden = !ver; vistos += ver;
+    });
+    $("vacio").hidden = vistos > 0;
+    contar();
+  }
+  function cargar() {
+    $("filas").innerHTML = "";
+    datos = EJEMPLO.map(([sku, nombre, pp, sp, pi, si, v]) => {
+      const d = { sku, nombre, pp, sp, pi, si, v, fila: document.createElement("tr") };
+      d.fila.innerHTML = `<td><strong>${nombre}</strong><small>${sku}</small></td>
+        <td class="num" data-t="Precio publicado">${usd(pp)}</td>
+        <td class="num" data-t="Precio inventario"><input type="number" min="0" step="0.01" value="${pi.toFixed(2)}" aria-label="Precio de inventario de ${sku}"></td>
+        <td class="num" data-t="Stock publicado">${sp}</td>
+        <td class="num" data-t="Stock inventario"><input type="number" min="0" step="1" value="${si}" aria-label="Stock de inventario de ${sku}"></td>
+        <td class="num" data-t="Ventas 30 días">${v}</td><td class="estado"></td>`;
+      d.celda = d.fila.querySelector(".estado");
+      const [a, b] = d.fila.querySelectorAll("input");
+      a.oninput = () => { d.pi = Math.max(0, Number(a.value) || 0); estado(d); contar(); };
+      b.oninput = () => { d.si = Math.max(0, Math.floor(Number(b.value) || 0)); estado(d); contar(); };
+      a.onchange = b.onchange = filtrar;
+      estado(d);
+      $("filas").append(d.fila);
+      return d;
+    });
+    filtrar();
+  }
+  document.querySelectorAll("[data-f]").forEach(b => b.onclick = () => { filtro = b.dataset.f; filtrar(); });
+  $("buscar").oninput = filtrar;
+  $("reiniciar").onclick = () => { filtro = "todo"; $("buscar").value = ""; cargar(); };
+  cargar();
+</script>
+</body>
+</html>
